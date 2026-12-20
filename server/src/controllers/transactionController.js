@@ -33,7 +33,11 @@ function buildFilterQuery(userId, query) {
 }
 
 function escapeCsvCell(value) {
-  const str = String(value ?? '');
+  let str = String(value ?? '');
+  // Guard against spreadsheet formula injection (=, +, -, @, tab, CR)
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

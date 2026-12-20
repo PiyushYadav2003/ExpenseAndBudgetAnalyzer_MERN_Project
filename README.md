@@ -214,34 +214,32 @@ npm run build
 
 ## 8. AI Development Experience (Code0 VS Code Extension)
 
-> **Important:** Complete these tasks yourself using the [Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) and replace the bracketed notes below with your real observations, commands, and verification steps.
-
-During development, Code0 can assist with architecture understanding, review, debugging, testing, and refactoring. Below are **5 concrete tasks** to document after executing them with Code0 in VS Code:
+I used the [CodeZero AI IDE (`frigga.code0`)](https://marketplace.visualstudio.com/items?itemName=frigga.code0) VS Code extension connected via its **OpenRouter (free)** AI provider (`Auto (free)` model) to review backend pipelines, security edge cases, automated tests, auth flow, and modal accessibility. Below are the **5 specific tasks** I ran, what I independently verified, and the final outcomes:
 
 1. **Task 1 — Review MongoDB Aggregation Pipelines (`server/src/controllers/analyticsController.js`)**
-   - *How Code0 helped:* [Describe the prompt you gave Code0 and any performance/edge-case suggestions it produced, such as UTC month boundaries or handling zero-expense months.]
-   - *What I independently verified:* [Explain how you checked the pipeline output using `npm test` or MongoDB Atlas.]
-   - *Final outcome:* [Summarize what you kept, changed, or confirmed.]
+   - *How Code0 helped:* CodeZero inspected `analyticsController.js`, `monthUtils.js`, and `Transaction.js`, confirming that `getMonthDateRange()` creates UTC boundaries used with `$gte` / `$lt`, zero-income and missing prior-month totals safely default to `0`, and `expenseChangePct` returns `null` when prior-month expenses are `0`.
+   - *What I independently verified:* Checked `DashboardPage.jsx` to confirm it handles `expenseChangePct === null` by displaying `"No prior month data"`, and verified the aggregation behavior with automated API tests (`npm test`).
+   - *Final outcome:* Kept the UTC aggregation design as-is and followed up by adding dedicated edge-case tests in Task 3.
 
-2. **Task 2 — Audit Transaction Type & Category Validation (`server/src/controllers/transactionController.js` & `server/src/validators/transactionValidators.js`)**
-   - *How Code0 helped:* [Describe how Code0 reviewed partial `PUT` updates when only `type` or `category` changes.]
-   - *What I independently verified:* [Note the test case in `server/tests/api.test.js` that rejects mismatched updates.]
-   - *Final outcome:* [Summarize the validation guarantee.]
+2. **Task 2 — Audit Transaction Update & CSV Export (`server/src/controllers/transactionController.js`)**
+   - *How Code0 helped:* CodeZero reviewed `transactionRoutes.js`, `transactionValidators.js`, `updateTransaction`, and `exportTransactionsCsv`. It confirmed Zod route validation and UTC month filtering, and flagged **CSV formula injection** risk if exported fields begin with formula characters like `=SUM(...)` as well as noting that non-ISO date strings can pass `isValidDateString`.
+   - *What I independently verified:* Verified `escapeCsvCell` previously only escaped commas, quotes, and newlines — not leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`).
+   - *Final outcome:* Updated `escapeCsvCell()` in `server/src/controllers/transactionController.js` to prefix formula-triggering values with `'` and added a regression test in `server/tests/api.test.js`.
 
-3. **Task 3 — Expand Automated API Tests (`server/tests/api.test.js`)**
-   - *How Code0 helped:* [Describe any additional edge-case tests you asked Code0 to generate (e.g., pagination bounds, invalid month query strings, CSV escaping).]
-   - *What I independently verified:* [Confirm you ran `npm test` and verified each assertion failed/passed as expected.]
-   - *Final outcome:* [Summarize total tests passing and bugs caught.]
+3. **Task 3 — Expand Automated API Integration Tests (`server/tests/api.test.js`)**
+   - *How Code0 helped:* CodeZero read `server/tests/api.test.js` and generated two targeted edge-case tests: (a) zero income with no prior-month expenses asserting `expenseChangePct === null`, and (b) UTC month-boundary attribution (`2026-11-30` vs. `2026-12-01`) asserting December excludes the November 30 record. It also flagged that `monthlyTrend` entries use `.expense` rather than `.totalExpenses`.
+   - *What I independently verified:* Adjusted the test assertions to read `decEntry.expense` and `novEntry.expense` directly (matching `analyticsController.js`), added a third test for CSV formula neutralization, and ran `npm test`.
+   - *Final outcome:* Expanded the automated suite from **7** to **10** passing integration tests (`10/10` passing).
 
-4. **Task 4 — Review React Auth & Token Expiry Flow (`client/src/context/AuthContext.jsx` & `client/src/api/client.js`)**
-   - *How Code0 helped:* [Describe how Code0 explained or audited the Axios 401 interceptor and initial session hydration.]
-   - *What I independently verified:* [Explain how you tested invalid/expired token handling in the browser.]
-   - *Final outcome:* [Summarize any refactor or improvement.]
+4. **Task 4 — Audit JWT Session Hydration & 401 Auto-Logout (`client/src/context/AuthContext.jsx` & `client/src/api/client.js`)**
+   - *How Code0 helped:* CodeZero traced the full flow from `tokenStorage` (`localStorage` key `spendflow_token`) → `GET /auth/me` hydration → Axios response interceptor calling `logout` on `401` (excluding `/auth/login` and `/auth/register`), and highlighted the trade-off of having no refresh-token rotation and using substring checks on `error.config.url`.
+   - *What I independently verified:* Confirmed `logout` is memoized with `useCallback`, `setUnauthorizedHandler(logout)` registers cleanly on mount, and the `active` flag prevents state updates after unmount.
+   - *Final outcome:* Kept the stateless JWT implementation for this scope and documented token storage/refresh considerations in Section 9 (Known Limitations).
 
-5. **Task 5 — Polish Error Handling & Accessibility (`client/src/components/TransactionModal.jsx`)**
-   - *How Code0 helped:* [Describe how Code0 helped review form errors, keyboard/ARIA accessibility, or edge cases.]
-   - *What I independently verified:* [Explain how you tested submitting invalid inputs and verified UI feedback.]
-   - *Final outcome:* [Summarize the UX result.]
+5. **Task 5 — Review Form Validation & Accessibility (`client/src/components/TransactionModal.jsx`)**
+   - *How Code0 helped:* CodeZero reviewed client-side validation and ARIA/keyboard handling, noting the good dialog semantics (`role="dialog"`, `aria-modal="true"`, `aria-label`, `htmlFor` pairing) while flagging missing **Escape-key** dismissal and missing focus trapping.
+   - *What I independently verified:* Fact-checked two of CodeZero's remarks directly against the code: (1) `transactionValidators.js` caps `amount` at `100,000,000` (not `10,000,000`), and (2) `new Date(initialData.date).toISOString().slice(0, 10)` always formats in **UTC** (it does not convert through local time). Verified the missing Escape-key handler was real.
+   - *Final outcome:* Added a `keydown` listener in `TransactionModal.jsx` so pressing `Escape` closes the modal (when not submitting), rebuilt the frontend with `npm run build`, and noted focus trapping as a future UX enhancement.
 
 ---
 

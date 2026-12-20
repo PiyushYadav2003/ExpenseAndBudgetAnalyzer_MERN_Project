@@ -283,6 +283,94 @@ describe('SpendFlow REST API', () => {
     assert.equal(budgetAlerts[0].status, 'exceeded');
   });
 
+  it('handles zero income and missing prior-month expenses in analytics summary', async () => {
+    const { token } = await registerUser({ email: 'zero-income@example.com' });
+
+    await request(app)
+      .post('/api/transactions')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'December Dinner',
+        amount: 1000,
+        type: 'expense',
+        category: 'Food & Dining',
+        date: '2026-12-15',
+      });
+
+    const res = await request(app)
+      .get('/api/analytics/summary?month=2026-12')
+      .set('Authorization', `Bearer ${token}`);
+
+    assert.equal(res.status, 200);
+    const { summary } = res.body.data;
+    assert.equal(summary.totalIncome, 0);
+    assert.equal(summary.totalExpenses, 1000);
+    assert.equal(summary.savingsRate, 0);
+    assert.equal(summary.prevMonthExpenses, 0);
+    assert.equal(summary.expenseChangePct, null);
+  });
+
+  it('attributes month-boundary transactions to the correct UTC month', async () => {
+    const { token } = await registerUser({ email: 'utc-boundary@example.com' });
+
+    await request(app)
+      .post('/api/transactions')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Nov 30 Purchase',
+        amount: 700,
+        type: 'expense',
+        category: 'Groceries',
+        date: '2026-11-30',
+      });
+
+    await request(app)
+      .post('/api/transactions')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Dec 1 Purchase',
+        amount: 900,
+        type: 'expense',
+        category: 'Groceries',
+        date: '2026-12-01',
+      });
+
+    const res = await request(app)
+      .get('/api/analytics/summary?month=2026-12')
+      .set('Authorization', `Bearer ${token}`);
+
+    assert.equal(res.status, 200);
+    const { summary, monthlyTrend } = res.body.data;
+    assert.equal(summary.totalExpenses, 900);
+    const decEntry = monthlyTrend.find((m) => m.month === '2026-12');
+    const novEntry = monthlyTrend.find((m) => m.month === '2026-11');
+    assert.equal(decEntry.expense, 900);
+    assert.equal(novEntry.expense, 700);
+  });
+
+  it('neutralizes CSV formula characters during export', async () => {
+    const { token } = await registerUser({ email: 'csv@example.com' });
+
+    await request(app)
+      .post('/api/transactions')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Formula Note Test',
+        amount: 100,
+        type: 'expense',
+        category: 'Other Expense',
+        date: '2026-12-10',
+        notes: '=SUM(A1:A2)',
+      });
+
+    const csvRes = await request(app)
+      .get('/api/transactions/export/csv?month=2026-12')
+      .set('Authorization', `Bearer ${token}`);
+
+    assert.equal(csvRes.status, 200);
+    assert.match(csvRes.text, /'=SUM\(A1:A2\)/);
+  });
+
   it('returns 404 for unknown routes', async () => {
     const res = await request(app).get('/api/does-not-exist');
     assert.equal(res.status, 404);

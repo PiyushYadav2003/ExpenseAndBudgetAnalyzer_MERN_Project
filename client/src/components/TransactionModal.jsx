@@ -53,6 +53,17 @@ export function TransactionModal({ open, initialData = null, defaultMonth, onClo
     }
   }, [open, initialData, defaultMonth]);
 
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, submitting, onClose]);
+
   if (!open) return null;
 
   const categories = form.type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
