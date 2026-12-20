@@ -204,16 +204,11 @@ npm run build
 
 ## 7. Screenshots & Demo
 
-> *Before submitting, add screenshots saved in `docs/screenshots/` (e.g., Login, Dashboard with charts & alerts, Transactions table with filters, Budgets page) and/or a short Loom/Drive walkthrough video link.*
-
-- **Live Demo (optional):** `[Add deployed URL if hosted]`
-- **Demo Video (optional):** `[Add screen recording link]`
-
 | Screen | Preview |
 | --- | --- |
-| Dashboard | `![Dashboard](docs/screenshots/dashboard.png)` |
-| Transactions | `![Transactions](docs/screenshots/transactions.png)` |
-| Budgets | `![Budgets](docs/screenshots/budgets.png)` |
+| Dashboard | ![Dashboard](docs/screenshots/dashboard.png) |
+| Transactions | ![Transactions](docs/screenshots/Transaction.png) |
+| Budgets | ![Budgets](docs/screenshots/Budget.png) |
 
 ---
 
